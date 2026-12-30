@@ -1,5 +1,9 @@
 name: Kavian
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths-ignore: ['.github/workflows/release.yml']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -15,12 +19,11 @@ jobs:
       - id: files
         run: |
           set -eu
-          if test -f Kavian-source.zip && ! test -f release.json; then
-            echo "fd1295705076bd9e6278af0eb2c89d0b0859c6e6ce541748bb8f57c852079f00  Kavian-source.zip" | sha256sum -c -
-            unzip -q Kavian-source.zip
-            git rm Kavian-source.zip
-            git add -A
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import Kavian Panel 2.0.0 by AmirJRH'
+          if test -f Kavian-2.0.0.patch; then
+            echo "c57a49b5371c05d37fd4f08bd1136785437247002611a89ab835734ff801d6da  Kavian-2.0.0.patch" | sha256sum -c -
+            git apply --index Kavian-2.0.0.patch
+            git rm Kavian-2.0.0.patch
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Fix Docker installation and add PostgreSQL transition checks'
             git push origin HEAD:main
           fi
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -35,21 +38,24 @@ jobs:
           ref: ${{ needs.source.outputs.head || github.sha }}
           persist-credentials: false
       - run: bash tools/ci.sh
-  release:
-    needs: [source, verify]
-    if: needs.verify.result == 'success' && needs.source.result == 'success'
+  transition:
+    needs: source
+    if: always() && (needs.source.result == 'success' || needs.source.result == 'skipped')
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ needs.source.outputs.head }}
+          ref: ${{ needs.source.outputs.head || github.sha }}
           persist-credentials: false
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
+      - run: |
           set -eu
-          if gh release view v2.0.0 >/dev/null 2>&1; then exit 0; fi
-          python3 tools/archive.py
-          gh release create v2.0.0 ../Kavian-Panel-2.0.0.zip ../SHA256SUMS --target "$(git rev-parse HEAD)" --title 'Kavian Panel 2.0.0' --notes-file RELEASE.md
+          if ! command -v pg_dump >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-remove postgresql-client
+          fi
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install --only-binary=:all: -r requirements.txt
+          pip check
+          python -B tests/staged_upgrade.py
