@@ -35,7 +35,7 @@ The preview performs the same validations and rolls back database content. Postg
 | `--links /state/links.txt` | Each line contains a verified username, a space and its original HTTPS subscription URL. Only a single path segment and a token are supported. Query strings and fragments are rejected. Only the path and token digest is stored. |
 | `--profiles /state/profiles.json` | JSON object mapping each username to a list of working service URI strings. Obtain them through an authorized service export. Never post this file. |
 | `--prefix sub` | Set the path for newly issued links. A legacy alias retains its own original path. |
-| `--require-continuity` | Require an enabled owner, all users, an old link and a service profile per account. Syntactic validation cannot prove the services still work. |
+| `--require-continuity` | Require an enabled owner, restorable active admins, explicit grants per active non-owner role, resolved ownership, all users, an old link and a service profile per account. Syntactic validation cannot prove the services still work. |
 | `--apply --accept-report` | After review, make a safety snapshot and commit. Unexpected errors roll back data. |
 
 For a complete import excluding nodes and cores, after confirming all four private files and granting ownership explicitly, run the exact preview before adding the last two flags.
@@ -57,4 +57,4 @@ Preserve the old HTTPS origin, port and path. Test previous URLs with representa
 
 ابتدا یک پشتیبان مستقل و قابل بازیابی بگیرید. برای PostgreSQL یا TimescaleDB از خروجی داده‌ای بالا، و برای SQLite از یک کپی خاموش و سالم استفاده کنید. فایل خام SQL و آرشیو ناشناس را اجرا نکنید. فایل لینک‌ها باید در هر خط نام کاربری، یک فاصله و لینک کامل قبلی داشته باشد. فایل پروفایل‌ها برای هر نام کاربری یک فهرست از آدرس‌های سرویس معتبر نگه می‌دارد. مسیرها داخل کانتینر با `/state` آغاز می‌شوند.
 
-دستور پیش‌نمایش چیزی را ثبت نمی‌کند. گزارش هشدارها، مالکیت، تاریخ‌ها و نقش‌ها را بخوانید. حساب‌های بدون نقش معادل، دسترسی خودکار نمی‌گیرند. اگر لینک یا پروفایل معتبری در دسترس نیست، دامنه را جابه‌جا نکنید. حفظ نام کاربری به‌تنهایی برای حفظ سرویس قبلی کافی نیست. نود و هسته پیش‌فرض حذف می‌شوند از فهرست انتقال و دادهٔ مبدأ دست‌نخورده می‌ماند.
+در انتقال نهایی، برای هر نقش فعال غیرمالک باید دسترسی‌ها را صریحاً تعیین کنید. مثلاً `{"2":["users","reports"]}` فقط دو دسترسی را به نقش با شناسهٔ ۲ می‌دهد. اگر نقش دیگری وجود ندارد، محتوای فایل نقش‌ها `{}` است. دستور پیش‌نمایش چیزی را ثبت نمی‌کند. گزارش هشدارها، مالکیت، تاریخ‌ها و نقش‌ها را بخوانید. حساب‌های بدون نقش معادل، دسترسی خودکار نمی‌گیرند. اگر لینک یا پروفایل معتبری در دسترس نیست، دامنه را جابه‌جا نکنید. حفظ نام کاربری به‌تنهایی برای حفظ سرویس قبلی کافی نیست. نود و هسته پیش‌فرض حذف می‌شوند از فهرست انتقال و دادهٔ مبدأ دست‌نخورده می‌ماند.

@@ -1,4 +1,4 @@
-# Verification record • 30 December 2026
+# Verification record • 31 December 2026
 
 **Release target** • Kavian Panel 2.0.0. All records used here were generated for testing. No production credentials, users or backup files were accessed.
 
@@ -6,14 +6,14 @@
 
 | Check | Result | Environment and scope |
 | --- | --- | --- |
-| Python suite, SQLite | 23 passed, 0 failed | Python 3.14.10 on Windows, 64.480 s |
-| Python suite, PostgreSQL | 23 passed, 0 failed | Same suite with a separate PostgreSQL 17.12 server for database-backed API tests, 138.950 s |
+| Python suite, SQLite | 27 passed, 0 failed | Python 3.14.10 on Windows, 21.498 s |
+| Python suite, PostgreSQL | 27 passed, 0 failed | Same suite with a separate PostgreSQL 17.12 server for database-backed API tests, 46.143 s |
 | PostgreSQL import | Passed | A generated legacy-shaped PostgreSQL database was read in a read-only transaction, previewed, then imported into SQLite. Checked owner bcrypt verification, administrator ID, UUID, used bytes and quota. |
 | Browser | Passed | Real loopback FastAPI service, Chrome and Playwright 1.62.1. Sign-in, edit, selection, search, navigation, dialog availability and logout. Dashboard checked in three languages at 320, 390, 768, 1024 and 1440 pixels. |
 | TLS and restart | Passed locally | Restarted the application and verified a direct loopback TLS connection with a disposable trusted certificate, a Secure session cookie and prior data. |
 | Dependencies | 30 pinned packages checked | pip-audit returned no known vulnerabilities for these versions at check time. Cache write warning on this Windows host did not prevent the report. |
 
-The two suites run the same 23 test cases with different configurations. They are 46 executions, not 46 distinct cases. Cases include malformed archives, duplicate transaction rollback, rejecting incomplete link coverage, legacy roles, TOTP replay rejection, session revocation, key scope restrictions, encrypted backup restoration and rejection of tampering. Browser coverage is not exhaustive for every option and error state.
+The two suites run the same 27 test cases with different configurations. They are 54 executions of 27 distinct cases. Cases include malformed archives, duplicate transaction rollback, rejecting incomplete link coverage, legacy roles, TOTP replay rejection, session revocation, key scope restrictions, encrypted backup restoration and rejection of tampering. Browser coverage is not exhaustive for every option and error state.
 
 In development, a directory symlink test encountered a Windows privilege restriction. The Windows test now substitutes the active path pointer and verifies the rollback orchestration. The Linux path exercises the filesystem switch. Docker invocations in those unit-level failure tests are simulated. The expected recovery call was also corrected to include restoration of an empty staging database. Both local suites then passed.
 
@@ -29,6 +29,12 @@ In development, a directory symlink test encountered a Windows privilege restric
 
 These numbers include the local test client and scheduling overhead. They do not measure simultaneous customer traffic, off-site latency, production capacity or peak memory. Run [the benchmark](tests/load.py) on your target class of machine.
 
+## Runner history
+
+[The first Ubuntu job](https://github.com/amirjrha/Kavian/actions/runs/52791874654/job/163460218952) reached the load measurements after the application, browser and loopback TLS checks. It stopped before container installation. The host command wrapper passed stdout twice during the Docker prerequisites check. This was reproduced, fixed and covered by a regression test. The upgrade command also accepts the documented profile map. Additional tests now check its options, duplicate mapping keys and grants required for a same-host cutover.
+
+The [workflow history](https://github.com/amirjrha/Kavian/actions) is authoritative for the result on each commit. The separate transition job uses a real PostgreSQL database, generated accounts and the 1.2.1 directory format. A local health responder stands in for the previous HTTP service. It exercises missing account mappings after the preview, recovery, cutover, password preservation, role restrictions, subscription content and return to the previous endpoint. This is a compatibility fixture. The actual old production image is not run.
+
 ## Boundaries
 
 Docker Engine was unavailable on the Windows development host. See the [Ubuntu workflow](.github/workflows/release.yml) and its actual GitHub run result separately. A configured job alone is not evidence that it passed. The workflow tests a fresh hosted Ubuntu runner, managed PostgreSQL, installation, service restart and same-source update and rollback. It does not contain any customer secrets.
@@ -37,4 +43,4 @@ A full live transition from 1.2.1, real TimescaleDB extension data, third-party 
 
 ## خلاصهٔ فارسی
 
-۲۳ آزمون مشترک روی هر دو موتور دیتابیس اجرا شدند و در اجرای آخر هر دو مجموعه موفق بودند. انتقال نمونه، ورود، بررسی دسترسی‌ها، تغییر کاربر، تأیید دومرحله‌ای، بازیابی، کنترل خطا و تغییر زبان نیز بررسی شد. گواهی تست روی اتصال محلی بود. انتقال سرور واقعی، صدور گواهی دامنه، اتصال نودهای واقعی و سازگاری همهٔ لینک‌های قبلی تضمین نشده است. پیش از جابه‌جایی، نتیجهٔ روند Ubuntu و مراحل بازگشت را جداگانه بررسی کنید.
+۲۷ آزمون مشترک روی هر دو موتور دیتابیس اجرا شدند و در اجرای آخر هر دو مجموعه موفق بودند. انتقال نمونه، ورود، بررسی دسترسی‌ها، تغییر کاربر، تأیید دومرحله‌ای، بازیابی، کنترل خطا و تغییر زبان نیز بررسی شد. گواهی تست روی اتصال محلی بود. انتقال سرور واقعی، صدور گواهی دامنه، اتصال نودهای واقعی و سازگاری همهٔ لینک‌های قبلی تضمین نشده است. پیش از جابه‌جایی، نتیجهٔ روند Ubuntu و مراحل بازگشت را جداگانه بررسی کنید.

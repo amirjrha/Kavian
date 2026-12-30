@@ -39,9 +39,25 @@ CATEGORIES = ("admins", "groups", "users", "templates", "hosts", "settings", "no
 DEFAULT = CATEGORIES[:-2]
 
 
+class TransferRefused(ValueError):
+    """Only fixed messages may be exposed by the private CLI."""
+
+
 def demand(x, reason):
     if not x:
-        raise ValueError(reason)
+        raise TransferRefused(reason)
+
+
+def read_mapping(path):
+    if path is None:
+        return None
+    demand(
+        not path.is_symlink() and path.is_file() and 0 < path.stat().st_size <= 100_000_000,
+        "Invalid mapping file",
+    )
+    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    demand(isinstance(data, dict), "Mapping must be a JSON object")
+    return data
 
 
 def dataset(tables, omitted):
@@ -256,6 +272,12 @@ def transfer(
     demand(not set(previous) - {u["username"] for u in t["users"]}, "Unknown subscription account")
     if role_map is None:
         role_map = {}
+    demand(isinstance(role_map, dict), "Roles must be an object")
+    if "admins" in categories:
+        demand(
+            set(role_map) <= {str(r["id"]) for r in t.get("admin_roles", [])},
+            "Unknown source role in mapping",
+        )
     try:
         with app.store.tx() as s:
             if apply:
@@ -276,6 +298,8 @@ def transfer(
                         warnings["roles_require_manual_mapping"] += 1
                     title = "Migrated " + str(k) + " · " + str(r.get("name") or "Role")[:54]
                     role = s.scalar(select(Role).where(Role.name == title))
+                    if role:
+                        demand(set(role.grants) == set(grants), "Role conflicts with existing grants")
                     if not role:
                         role = Role(name=title, grants=grants)
                         s.add(role)
@@ -302,6 +326,12 @@ def transfer(
                         and a.get("status", "active") == "active"
                         and (owner or a.get("role_id") in role_ids)
                     )
+                    if require_continuity and a.get("status", "active") == "active":
+                        demand(enabled, "An active administrator cannot be restored")
+                        demand(
+                            owner or str(a.get("role_id")) in role_map,
+                            "Explicit grants required for every active non-owner role",
+                        )
                     obj = Admin(
                         id=k,
                         name=name,
@@ -411,6 +441,7 @@ def transfer(
                     demand(not s.get(User, k), "Duplicate user ID")
                     ownerid = r.get("admin_id")
                     if ownerid and ("admins" not in categories or not s.get(Admin, ownerid)):
+                        demand(not require_continuity, "Unresolved user ownership")
                         warnings["unassigned_admin"] += 1
                         ownerid = None
                     v = Member(
@@ -438,7 +469,9 @@ def transfer(
                         warnings["manual_reset_schedule"] += 1
                     if r.get("proxy_settings"):
                         warnings["only_primary_uuid_imported"] += 1
-                    demand(type(r["used_traffic"]) is int and 0 <= r["used_traffic"] < 2**63, "Invalid usage")
+                    demand(
+                        type(r["used_traffic"]) is int and 0 <= r["used_traffic"] < 2**63, "Invalid usage"
+                    )
                     s.add(
                         User(
                             id=k,

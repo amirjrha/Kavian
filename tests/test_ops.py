@@ -1,6 +1,8 @@
 import json
 import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
@@ -15,7 +17,7 @@ from sqlalchemy import select
 from kavian.db import Admin, Record, User
 from kavian.main import resources
 from kavian.security import check
-from kavian.transfer import load, transfer
+from kavian.transfer import load, read_mapping, transfer
 from ops import host
 
 
@@ -62,6 +64,49 @@ class UpgradeTest(unittest.TestCase):
     def test_refuse_v1_without_confirm(self):
         with self.assertRaises(RuntimeError):
             host.legacy_switch(dict(alongside=True), SimpleNamespace(confirm=False))
+
+    def test_docker_prerequisites(self):
+        # Exercise the real docker/run wrappers with mocked binaries only.
+        with (
+            patch.object(host.sys, "platform", "linux"),
+            patch.object(host.os, "geteuid", return_value=0, create=True),
+            patch.dict(os.environ, {"DOCKER_CONTEXT": "", "DOCKER_HOST": ""}),
+            patch.object(host.shutil, "which", return_value="/usr/bin/tool"),
+            patch.object(subprocess, "run") as invoke,
+        ):
+            invoke.return_value.stdout = "default\n"
+            host.prerequisites(install=True)
+            self.assertEqual(
+                [c.args[0] for c in invoke.call_args_list],
+                [["docker", "context", "show"], ["docker", "info"], ["docker", "compose", "version"]],
+            )
+            self.assertEqual(
+                [c.kwargs["stdout"] for c in invoke.call_args_list],
+                [subprocess.PIPE, subprocess.DEVNULL, subprocess.DEVNULL],
+            )
+        self.assertEqual(host.run(sys.executable, "-c", "print(2)", read=True), "2")
+        self.assertEqual(host.run(sys.executable, "-V", stdout=subprocess.DEVNULL), "")
+
+    def test_v1_command_options(self):
+        argv = [
+            "kavian",
+            "upgrade-v1",
+            "--roles",
+            "/state/roles.json",
+            "--links",
+            "/state/links.txt",
+            "--profiles",
+            "/state/profiles.json",
+            "--confirm",
+        ]
+        with (
+            patch.object(sys, "argv", argv),
+            patch.object(host.os, "umask"),
+            patch.object(host, "prerequisites", side_effect=RuntimeError("parsed")) as pre,
+            self.assertRaisesRegex(RuntimeError, "^parsed$"),
+        ):
+            host.main()
+        pre.assert_called_once_with(False)
 
     def test_v1_rollback_control(self):
         with tempfile.TemporaryDirectory() as d:
@@ -170,7 +215,9 @@ class TransferTest(unittest.TestCase):
     def test_archive_rejects_trigger(self):
         p = Path(self.home.name) / "bad.db"
         db = sqlite3.connect(p)
-        db.executescript("create table a (k int); create trigger trap after insert on a begin select 1; end;")
+        db.executescript(
+            "create table a (k int); create trigger trap after insert on a begin select 1; end;"
+        )
         db.close()
         with self.assertRaisesRegex(ValueError, "Unsupported schema"):
             load(p)
@@ -179,6 +226,34 @@ class TransferTest(unittest.TestCase):
         self.file.write_text('{"tables":{},"tables":{}}')
         with self.assertRaises(ValueError):
             load(self.file)
+
+    def test_role_map_duplicate(self):
+        self.file.write_text('{"2":["users"],"2":["admins"]}')
+        with self.assertRaisesRegex(ValueError, "Duplicate key"):
+            read_mapping(self.file)
+
+    def test_continuity_requires_grants_and_ownership(self):
+        self.tables["admin_roles"].append(dict(id=2, name="Support", is_owner=False, permissions={}))
+        self.tables["admins"].append(dict(self.tables["admins"][0], id=8, username="Agent", role_id=2))
+        self.tables["users"][0]["admin_id"] = 8
+        self.dump()
+        links = self.file.with_suffix(".list")
+        links.write_text("sample https://old.invalid/legacy/longrandomsample")
+        options = dict(
+            trust_owner=True,
+            links=links,
+            profiles={"sample": ["vless://" + self.uid + "@example.invalid:443"]},
+            require_continuity=True,
+        )
+        with self.assertRaisesRegex(ValueError, "Explicit grants"):
+            transfer(self.app, self.file, **options)
+        self.assertEqual(
+            transfer(self.app, self.file, role_map={"2": ["users"]}, **options)["counts"]["admins"], 2
+        )
+        self.tables["users"][0]["admin_id"] = 1999
+        self.dump()
+        with self.assertRaisesRegex(ValueError, "Unresolved user ownership"):
+            transfer(self.app, self.file, role_map={"2": ["users"]}, **options)
 
     def test_require_link_and_profiles(self):
         self.dump()

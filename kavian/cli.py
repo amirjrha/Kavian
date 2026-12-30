@@ -15,7 +15,7 @@ from .db import Admin, Config, Key, Session, audit
 from .forms import LoginName
 from .main import resources
 from .security import password
-from .transfer import DEFAULT, demand, export_pg, transfer
+from .transfer import DEFAULT, TransferRefused, demand, export_pg, read_mapping, transfer
 from .vault import restore, snapshot
 
 
@@ -79,9 +79,9 @@ def main():
             a.apply,
             a.trust_owner,
             a.accept_report,
-            json.loads(a.roles.read_text()) if a.roles else None,
+            read_mapping(a.roles),
             a.prefix,
-            json.loads(a.profiles.read_text(encoding="utf-8")) if a.profiles else None,
+            read_mapping(a.profiles),
             a.require_continuity,
         )
         print(json.dumps(report, indent=2, ensure_ascii=False))
@@ -104,7 +104,10 @@ def main():
             if a.action == "list":
                 for x in s.scalars(select(Admin)):
                     print(
-                        x.id, x.name, "owner" if x.owner else "member", "active" if x.enabled else "disabled"
+                        x.id,
+                        x.name,
+                        "owner" if x.owner else "member",
+                        "active" if x.enabled else "disabled",
                     )
                 return
             name = TypeAdapter(LoginName).validate_python(a.name)
@@ -135,6 +138,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except TransferRefused as e:
+        print("STOP:", str(e), file=sys.stderr)
+        sys.exit(1)
     except Exception as e:
         print(
             "STOP:",

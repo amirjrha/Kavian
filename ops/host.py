@@ -32,9 +32,9 @@ def must(ok, msg):
 
 
 def run(*args, read=False, **kw):
-    r = subprocess.run(
-        list(map(str, args)), check=True, text=True, stdout=subprocess.PIPE if read else None, **kw
-    )
+    if read:
+        kw["stdout"] = subprocess.PIPE
+    r = subprocess.run(list(map(str, args)), check=True, text=True, **kw)
     return r.stdout.strip() if read else ""
 
 
@@ -327,7 +327,8 @@ def install_source(src=None):
     with tempfile.TemporaryDirectory() as folder:
         run("git", "clone", "--depth", "1", "--branch", tag, REPO, folder)
         must(
-            json.loads((Path(folder) / "release.json").read_text())["version"] == tag[1:], "Version mismatch"
+            json.loads((Path(folder) / "release.json").read_text())["version"] == tag[1:],
+            "Version mismatch",
         )
         return dist(Path(folder))
 
@@ -451,7 +452,11 @@ def legacy_switch(h, args):
     )
     must(
         docker(
-            "inspect", "--format", '{{index .Config.Labels "dev.amirjrh.kavian"}}', "kavian-panel", read=True
+            "inspect",
+            "--format",
+            '{{index .Config.Labels "dev.amirjrh.kavian"}}',
+            "kavian-panel",
+            read=True,
         )
         == "1",
         "Unexpected v1 container",
@@ -590,7 +595,7 @@ def main():
     p = sub.add_parser("upgrade-v1")
     p.add_argument("--confirm", action="store_true")
     p.add_argument("--categories", default="admins,groups,users,templates,hosts,settings")
-    for name in ("roles", "links", "prefix"):
+    for name in ("roles", "links", "prefix", "profiles"):
         p.add_argument("--" + name)
     p = sub.add_parser("rollback")
     p.add_argument("--v1", action="store_true")
@@ -619,7 +624,9 @@ def main():
         elif args.cmd == "backup":
             backup()
         elif args.cmd in ("migrate", "admin", "pg-export", "restore"):
-            write_op = args.cmd in ("restore", "admin") or (args.cmd == "migrate" and "--apply" in args.args)
+            write_op = args.cmd in ("restore", "admin") or (
+                args.cmd == "migrate" and "--apply" in args.args
+            )
             if write_op:
                 cc("stop", "app")
             try:
@@ -656,5 +663,10 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:
-        print("STOP:", str(e) if isinstance(e, RuntimeError) else type(e).__name__, file=sys.stderr)
+        # Include only a location in this module. CLI arguments may include private paths.
+        frame = e.__traceback__
+        while frame.tb_next and frame.tb_next.tb_frame.f_code.co_filename == __file__:
+            frame = frame.tb_next
+        why = str(e) if isinstance(e, RuntimeError) else type(e).__name__
+        print(f"STOP: {why} (host.py line {frame.tb_lineno})", file=sys.stderr)
         sys.exit(1)
