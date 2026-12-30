@@ -1,0 +1,55 @@
+name: Kavian
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.actor == 'amirjrha' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      head: ${{ steps.files.outputs.head }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: files
+        run: |
+          set -eu
+          if test -f Kavian-source.zip && ! test -f release.json; then
+            echo "fd1295705076bd9e6278af0eb2c89d0b0859c6e6ce541748bb8f57c852079f00  Kavian-source.zip" | sha256sum -c -
+            unzip -q Kavian-source.zip
+            git rm Kavian-source.zip
+            git add -A
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Import Kavian Panel 2.0.0 by AmirJRH'
+            git push origin HEAD:main
+          fi
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: source
+    if: always() && (needs.source.result == 'success' || needs.source.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.source.outputs.head || github.sha }}
+          persist-credentials: false
+      - run: bash tools/ci.sh
+  release:
+    needs: [source, verify]
+    if: needs.verify.result == 'success' && needs.source.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.source.outputs.head }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if gh release view v2.0.0 >/dev/null 2>&1; then exit 0; fi
+          python3 tools/archive.py
+          gh release create v2.0.0 ../Kavian-Panel-2.0.0.zip ../SHA256SUMS --target "$(git rev-parse HEAD)" --title 'Kavian Panel 2.0.0' --notes-file RELEASE.md
