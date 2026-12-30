@@ -1,0 +1,40 @@
+# Verification record • 30 December 2026
+
+**Release target** • Kavian Panel 2.0.0. All records used here were generated for testing. No production credentials, users or backup files were accessed.
+
+## Executed locally
+
+| Check | Result | Environment and scope |
+| --- | --- | --- |
+| Python suite, SQLite | 23 passed, 0 failed | Python 3.14.10 on Windows, 64.480 s |
+| Python suite, PostgreSQL | 23 passed, 0 failed | Same suite with a separate PostgreSQL 17.12 server for database-backed API tests, 138.950 s |
+| PostgreSQL import | Passed | A generated legacy-shaped PostgreSQL database was read in a read-only transaction, previewed, then imported into SQLite. Checked owner bcrypt verification, administrator ID, UUID, used bytes and quota. |
+| Browser | Passed | Real loopback FastAPI service, Chrome and Playwright 1.62.1. Sign-in, edit, selection, search, navigation, dialog availability and logout. Dashboard checked in three languages at 320, 390, 768, 1024 and 1440 pixels. |
+| TLS and restart | Passed locally | Restarted the application and verified a direct loopback TLS connection with a disposable trusted certificate, a Secure session cookie and prior data. |
+| Dependencies | 30 pinned packages checked | pip-audit returned no known vulnerabilities for these versions at check time. Cache write warning on this Windows host did not prevent the report. |
+
+The two suites run the same 23 test cases with different configurations. They are 46 executions, not 46 distinct cases. Cases include malformed archives, duplicate transaction rollback, rejecting incomplete link coverage, legacy roles, TOTP replay rejection, session revocation, key scope restrictions, encrypted backup restoration and rejection of tampering. Browser coverage is not exhaustive for every option and error state.
+
+In development, a directory symlink test encountered a Windows privilege restriction. The Windows test now substitutes the active path pointer and verifies the rollback orchestration. The Linux path exercises the filesystem switch. Docker invocations in those unit-level failure tests are simulated. The expected recovery call was also corrected to include restoration of an empty staging database. Both local suites then passed.
+
+## Measured request timing
+
+10,000 generated users in SQLite, FastAPI TestClient on Windows, one sequential client, 2 warm-ups and 50 measured requests per route. A five-second resource cache is enabled.
+
+| Query | Median | p95 |
+| --- | ---: | ---: |
+| Users page 100, page size 25 | 34.88 ms | 57.77 ms |
+| Name search, page size 25 | 42.66 ms | 60.92 ms |
+| Overview, 30 days | 54.06 ms | 99.25 ms |
+
+These numbers include the local test client and scheduling overhead. They do not measure simultaneous customer traffic, off-site latency, production capacity or peak memory. Run [the benchmark](tests/load.py) on your target class of machine.
+
+## Boundaries
+
+Docker Engine was unavailable on the Windows development host. See the [Ubuntu workflow](.github/workflows/release.yml) and its actual GitHub run result separately. A configured job alone is not evidence that it passed. The workflow tests a fresh hosted Ubuntu runner, managed PostgreSQL, installation, service restart and same-source update and rollback. It does not contain any customer secrets.
+
+A full live transition from 1.2.1, real TimescaleDB extension data, third-party proxy binaries, the public certificate issuer, recovery after a power outage, every possible input schema and production load remain outside these local results. Keep v1 and its independent backup available until the complete operational rehearsal succeeds.
+
+## خلاصهٔ فارسی
+
+۲۳ آزمون مشترک روی هر دو موتور دیتابیس اجرا شدند و در اجرای آخر هر دو مجموعه موفق بودند. انتقال نمونه، ورود، بررسی دسترسی‌ها، تغییر کاربر، تأیید دومرحله‌ای، بازیابی، کنترل خطا و تغییر زبان نیز بررسی شد. گواهی تست روی اتصال محلی بود. انتقال سرور واقعی، صدور گواهی دامنه، اتصال نودهای واقعی و سازگاری همهٔ لینک‌های قبلی تضمین نشده است. پیش از جابه‌جایی، نتیجهٔ روند Ubuntu و مراحل بازگشت را جداگانه بررسی کنید.

@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!kavian
+!kavian/*.py
+!web
+!web/*.svg
+!web/*.mjs
+!web/*.css
+!web/*.html
+!web/*.ttf
+!web/*.txt
+!NOTICE.md
+!LICENSE
+**/__pycache__
+**/*.pyc
+**/.env*

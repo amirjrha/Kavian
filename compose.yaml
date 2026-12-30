@@ -1,0 +1,42 @@
+name: kavian2
+services:
+  app:
+    image: ${KAVIAN_IMAGE:-kavian-panel:2.0.0}
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    env_file: ["/opt/kavian-v2/panel.env"]
+    volumes:
+      - /var/lib/kavian-v2:/state
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 192
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  database:
+    image: postgres:17-alpine
+    profiles: [postgres]
+    env_file: ["/opt/kavian-v2/database.env"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:55442:5432"]
+    volumes:
+      - /var/lib/kavian-v2-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kavian", "-d", "kavian"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    network_mode: host
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - /opt/kavian-v2/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /var/lib/kavian-v2-tls:/data
