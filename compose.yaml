@@ -23,7 +23,7 @@ services:
     profiles: [postgres]
     env_file: ["/opt/kavian-v2/database.env"]
     restart: unless-stopped
-    ports: ["127.0.0.1:55442:5432"]
+    ports: ["127.0.0.1:${KAVIAN_DB_PORT:-15442}:5432"]
     volumes:
       - /var/lib/kavian-v2-pg:/var/lib/postgresql/data
     healthcheck:

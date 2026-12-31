@@ -20,6 +20,8 @@ For the third option, configure a trusted reverse proxy on the same host to pass
 
 For a new service run `sudo kavian admin create OWNERNAME`. There is no default password. Confirm `sudo kavian doctor` shows an owner. For an import that includes the original owner, create the owner through the import only.
 
+The installer chooses an unused PostgreSQL loopback port between 15442 and 15473 and records it in the private host settings. Restarts, updates and rollback reuse that port. The panel port stays at 8292 unless you pass `--port`. If an explicitly required port is occupied, the installer stops before overwriting an installation. Do not expose the database listener to the Internet.
+
 ## Data
 
 | Path | Contents |

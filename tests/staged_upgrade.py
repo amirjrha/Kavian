@@ -9,6 +9,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import subprocess
 import tempfile
 import time
@@ -142,7 +143,14 @@ HTTPServer(('127.0.0.1',8397),Previous).serve_forever()
 """,
         )
         check_old()
-        run("sudo", "python3", "ops/host.py", "install", "--postgres", "--alongside")
+        # Keep the first candidate unavailable for the entire real Docker install.
+        with socket.socket() as held:
+            held.bind(("127.0.0.1", 15442))
+            held.listen()
+            run("sudo", "python3", "ops/host.py", "install", "--postgres", "--alongside")
+            host = json.loads(run("sudo", "cat", "/opt/kavian-v2/host.json", capture_output=True).stdout)
+            assert 15443 <= host["db_port"] <= 15473
+        print("PASS private database chose a free alternate port", flush=True)
         control("prepare-v1")
         check_old()
         private(STATE / "roles.json", json.dumps({"2": ["overview", "users"]}), "10001")

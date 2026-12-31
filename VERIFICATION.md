@@ -6,14 +6,14 @@
 
 | Check | Result | Environment and scope |
 | --- | --- | --- |
-| Python suite, SQLite | 27 passed, 0 failed | Python 3.14.10 on Windows, 21.498 s |
-| Python suite, PostgreSQL | 27 passed, 0 failed | Same suite with a separate PostgreSQL 17.12 server for database-backed API tests, 46.143 s |
+| Python suite, SQLite | 28 passed, 0 failed | Python 3.14.10 on Windows, 39.066 s |
+| Python suite, PostgreSQL | 28 passed, 0 failed | Same suite with a separate PostgreSQL 17.12 server for database-backed API tests, 98.323 s |
 | PostgreSQL import | Passed | A generated legacy-shaped PostgreSQL database was read in a read-only transaction, previewed, then imported into SQLite. Checked owner bcrypt verification, administrator ID, UUID, used bytes and quota. |
 | Browser | Passed | Real loopback FastAPI service, Chrome and Playwright 1.62.1. Sign-in, edit, selection, search, navigation, dialog availability and logout. Dashboard checked in three languages at 320, 390, 768, 1024 and 1440 pixels. |
 | TLS and restart | Passed locally | Restarted the application and verified a direct loopback TLS connection with a disposable trusted certificate, a Secure session cookie and prior data. |
 | Dependencies | 30 pinned packages checked | pip-audit returned no known vulnerabilities for these versions at check time. Cache write warning on this Windows host did not prevent the report. |
 
-The two suites run the same 27 test cases with different configurations. They are 54 executions of 27 distinct cases. Cases include malformed archives, duplicate transaction rollback, rejecting incomplete link coverage, legacy roles, TOTP replay rejection, session revocation, key scope restrictions, encrypted backup restoration and rejection of tampering. Browser coverage is not exhaustive for every option and error state.
+The two suites run the same 28 test cases with different configurations. They are 56 executions of 28 distinct cases. Cases include malformed archives, duplicate transaction rollback, rejecting incomplete link coverage, legacy roles, TOTP replay rejection, session revocation, key scope restrictions, encrypted backup restoration and rejection of tampering. Browser coverage is not exhaustive for every option and error state.
 
 In development, a directory symlink test encountered a Windows privilege restriction. The Windows test now substitutes the active path pointer and verifies the rollback orchestration. The Linux path exercises the filesystem switch. Docker invocations in those unit-level failure tests are simulated. The expected recovery call was also corrected to include restoration of an empty staging database. Both local suites then passed.
 
@@ -33,6 +33,8 @@ These numbers include the local test client and scheduling overhead. They do not
 
 [The first Ubuntu job](https://github.com/amirjrha/Kavian/actions/runs/52791874654/job/163460218952) reached the load measurements after the application, browser and loopback TLS checks. It stopped before container installation. The host command wrapper passed stdout twice during the Docker prerequisites check. This was reproduced, fixed and covered by a regression test. The upgrade command also accepts the documented profile map. Additional tests now check its options, duplicate mapping keys and grants required for a same-host cutover.
 
+[The second run](https://github.com/amirjrha/Kavian/actions/runs/52841466057) passed both Ubuntu jobs, including Docker installation, update and rollback. In [the next run](https://github.com/amirjrha/Kavian/actions/runs/52923740872) the transition job passed again but the fresh install stopped at the local port check. The previous error did not specify which port failed. Managed PostgreSQL now selects a free loopback port, persists it across restarts and avoids the two panel ports. The transition job holds the first candidate open while installing and checks that an alternative was recorded. Port errors now name the port.
+
 The [workflow history](https://github.com/amirjrha/Kavian/actions) is authoritative for the result on each commit. The separate transition job uses a real PostgreSQL database, generated accounts and the 1.2.1 directory format. A local health responder stands in for the previous HTTP service. It exercises missing account mappings after the preview, recovery, cutover, password preservation, role restrictions, subscription content and return to the previous endpoint. This is a compatibility fixture. The actual old production image is not run.
 
 ## Boundaries
@@ -43,4 +45,4 @@ A full live transition from 1.2.1, real TimescaleDB extension data, third-party 
 
 ## خلاصهٔ فارسی
 
-۲۷ آزمون مشترک روی هر دو موتور دیتابیس اجرا شدند و در اجرای آخر هر دو مجموعه موفق بودند. انتقال نمونه، ورود، بررسی دسترسی‌ها، تغییر کاربر، تأیید دومرحله‌ای، بازیابی، کنترل خطا و تغییر زبان نیز بررسی شد. گواهی تست روی اتصال محلی بود. انتقال سرور واقعی، صدور گواهی دامنه، اتصال نودهای واقعی و سازگاری همهٔ لینک‌های قبلی تضمین نشده است. پیش از جابه‌جایی، نتیجهٔ روند Ubuntu و مراحل بازگشت را جداگانه بررسی کنید.
+۲۸ آزمون مشترک روی هر دو موتور دیتابیس اجرا شدند و در اجرای آخر هر دو مجموعه موفق بودند. انتقال نمونه، ورود، بررسی دسترسی‌ها، تغییر کاربر، تأیید دومرحله‌ای، بازیابی، کنترل خطا و تغییر زبان نیز بررسی شد. گواهی تست روی اتصال محلی بود. انتقال سرور واقعی، صدور گواهی دامنه، اتصال نودهای واقعی و سازگاری همهٔ لینک‌های قبلی تضمین نشده است. پیش از جابه‌جایی، نتیجهٔ روند Ubuntu و مراحل بازگشت را جداگانه بررسی کنید.

@@ -3,6 +3,7 @@
 
 import argparse
 import contextlib
+import errno
 import json
 import os
 import re
@@ -43,7 +44,8 @@ def docker(*args, **kw):
 
 
 def cc(*args, root=LIVE, **kw):
-    return docker("compose", "--project-name", "kavian2", "-f", root / "compose.yaml", *args, **kw)
+    env = {**os.environ, "KAVIAN_DB_PORT": str(settings().get("db_port", 55442))}
+    return docker("compose", "--project-name", "kavian2", "-f", root / "compose.yaml", *args, env=env, **kw)
 
 
 def write(path, msg):
@@ -105,9 +107,27 @@ def dist(source):
     return path
 
 
-def check_port(port):
+def port_available(port):
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", port))
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError as exc:
+            if exc.errno == errno.EADDRINUSE:
+                return False
+            raise RuntimeError(f"Unable to check local TCP port {port} (errno {exc.errno})") from None
+    return True
+
+
+def check_port(port):
+    must(port_available(port), f"TCP port {port} is already in use. Choose a free port.")
+
+
+def choose_db_port(exclude):
+    # Stay below Ubuntu's usual ephemeral range and never reuse a panel endpoint.
+    for port in range(15442, 15474):
+        if port not in exclude and port_available(port):
+            return port
+    raise RuntimeError("No free local database port in 15442-15473")
 
 
 def prerequisites(install=False):
@@ -220,7 +240,8 @@ def envfile(h):
     msg = f"KAVIAN_PORT={h['port']}\nKAVIAN_SECURE={int(bool(h.get('domain') or h.get('tls')))}\n"
     if h["postgres"]:
         pw = (ROOT / "database.env").read_text().split("POSTGRES_PASSWORD=")[1].splitlines()[0]
-        msg += "DATABASE_URL=postgresql+psycopg://kavian:" + pw + "@127.0.0.1:55442/kavian\n"
+        port = h.get("db_port", 55442)
+        msg += f"DATABASE_URL=postgresql+psycopg://kavian:{pw}@127.0.0.1:{port}/kavian\n"
     write(ROOT / "panel.env", msg)
     write(ROOT / "host.json", json.dumps(h))
 
@@ -253,16 +274,23 @@ def install(args):
         must(legacy.is_file() and not public, "Keep the original TLS service while staging")
     if args.postgres:
         must(not Path("/var/lib/kavian-v2-pg").exists(), "Existing PG data directory")
-        check_port(55442)
+        excluded = {args.port}
+        if args.alongside:
+            excluded.add(int(json.loads(legacy.read_text())["port"]))
     if public:
         check_port(80)
         check_port(443)
     must(1024 <= args.port <= 65535, "Invalid internal port")
     check_port(args.port)
+    if args.postgres:
+        # Fail before touching installation paths if every candidate is busy.
+        db_port = choose_db_port(excluded)
     ROOT.mkdir(mode=0o700, parents=True)
     try:
         new = dist(Path(__file__).resolve().parents[1])
         trial(new)
+        if args.postgres and not port_available(db_port):
+            db_port = choose_db_port(excluded)
     except BaseException:
         ROOT.rename(ROOT.with_name("kavian-build-failed-" + stamp()))
         raise
@@ -271,6 +299,7 @@ def install(args):
     os.chown(DATA, 10001, 10001)
     h = dict(
         postgres=args.postgres,
+        db_port=db_port if args.postgres else 15442,
         port=args.port,
         domain=public,
         tls=args.proxy,

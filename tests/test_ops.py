@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+import socket
 import subprocess
 import sys
 import tempfile
@@ -86,6 +87,31 @@ class UpgradeTest(unittest.TestCase):
             )
         self.assertEqual(host.run(sys.executable, "-c", "print(2)", read=True), "2")
         self.assertEqual(host.run(sys.executable, "-V", stdout=subprocess.DEVNULL), "")
+
+    def test_port_selection_and_persistence(self):
+        with socket.socket() as held:
+            held.bind(("127.0.0.1", 0))
+            held.listen()
+            port = held.getsockname()[1]
+            with self.assertRaisesRegex(RuntimeError, str(port)):
+                host.check_port(port)
+        with patch.object(host, "port_available", side_effect=[False, True]):
+            self.assertEqual(host.choose_db_port({15443}), 15444)
+        with patch.object(host, "port_available", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "No free"):
+                host.choose_db_port(set())
+        with tempfile.TemporaryDirectory() as d, patch.object(host, "ROOT", Path(d)):
+            (Path(d) / "database.env").write_text("POSTGRES_PASSWORD=temporary\n")
+            for db_port in (15449, None):
+                cfg = dict(postgres=True, port=8292)
+                if db_port:
+                    cfg["db_port"] = db_port
+                host.envfile(cfg)
+                expected = str(db_port or 55442)
+                self.assertIn("@127.0.0.1:" + expected + "/kavian", (Path(d) / "panel.env").read_text())
+                with patch.object(host, "docker") as docker:
+                    host.cc("ps")
+                    self.assertEqual(docker.call_args.kwargs["env"]["KAVIAN_DB_PORT"], expected)
 
     def test_v1_command_options(self):
         argv = [
