@@ -1,52 +1,22 @@
 name: Kavian
-on:
-  push:
-    paths-ignore: ['.github/workflows/release.yml']
-  pull_request:
-  workflow_dispatch:
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  source:
-    if: github.actor == 'amirjrha' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    outputs:
-      head: ${{ steps.files.outputs.head }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - id: files
-        run: |
-          set -eu
-          if test -f Kavian-2.0.0.patch; then
-            echo "c57a49b5371c05d37fd4f08bd1136785437247002611a89ab835734ff801d6da  Kavian-2.0.0.patch" | sha256sum -c -
-            git apply --index Kavian-2.0.0.patch
-            git rm Kavian-2.0.0.patch
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Fix Docker installation and add PostgreSQL transition checks'
-            git push origin HEAD:main
-          fi
-          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   verify:
-    needs: source
-    if: always() && (needs.source.result == 'success' || needs.source.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ needs.source.outputs.head || github.sha }}
           persist-credentials: false
       - run: bash tools/ci.sh
   transition:
-    needs: source
-    if: always() && (needs.source.result == 'success' || needs.source.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ needs.source.outputs.head || github.sha }}
           persist-credentials: false
       - run: |
           set -eu
@@ -59,3 +29,21 @@ jobs:
           pip install --only-binary=:all: -r requirements.txt
           pip check
           python -B tests/staged_upgrade.py
+  release:
+    needs: [verify, transition]
+    if: github.actor == 'amirjrha' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if gh release view v2.0.0 >/dev/null 2>&1; then exit 0; fi
+          test "$(gh api repos/amirjrha/Kavian/commits/main --jq .sha)" = "$GITHUB_SHA"
+          python3 tools/archive.py
+          gh release create v2.0.0 ../Kavian-Panel-2.0.0.zip ../SHA256SUMS --target "$GITHUB_SHA" --title 'Kavian Panel 2.0.0' --notes-file RELEASE.md
