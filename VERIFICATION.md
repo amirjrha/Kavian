@@ -2,6 +2,24 @@
 
 **Release target** • Kavian Panel 2.0.0. All records used here were generated for testing. No production credentials, users or backup files were accessed.
 
+## Published build
+
+[Release v2.0.0](https://github.com/amirjrha/Kavian/releases/tag/v2.0.0) points to [1193706](https://github.com/amirjrha/Kavian/commit/11937063da26a77bc04915d00f46b26e2a849ecf). [GitHub Actions run 5](https://github.com/amirjrha/Kavian/actions/runs/52925307062) completed successfully on 31 December 2026.
+
+| Job | Verified scope | Result |
+| --- | --- | --- |
+| [verify](https://github.com/amirjrha/Kavian/actions/runs/52925307062/job/163854890338) | Ubuntu 24.04, SQLite and PostgreSQL tests, browser and local TLS, fresh Docker deployment, restart, backup, update, rollback and dependency checks | Passed |
+| [transition](https://github.com/amirjrha/Kavian/actions/runs/52925307062/job/163854890030) | Staged migration with PostgreSQL, generated accounts and a simulated legacy HTTP endpoint, including a port conflict and recovery | Passed |
+| [release](https://github.com/amirjrha/Kavian/actions/runs/52925307062) | Published the source archive and checksum after both jobs succeeded | Passed |
+
+The [published ZIP](https://github.com/amirjrha/Kavian/releases/download/v2.0.0/Kavian-Panel-2.0.0.zip) was downloaded anonymously. Its digest matched [SHA256SUMS](https://github.com/amirjrha/Kavian/releases/download/v2.0.0/SHA256SUMS). All 67 extracted files matched the tagged tree byte for byte. Later documentation changes on `main` are separate from that release.
+
+```text
+3510293a3dfe1e9556e55ecc299730cedac65867935ebc70af7746497265dcec  Kavian-Panel-2.0.0.zip
+```
+
+The transition check uses the layout of 1.2.1 and a local test service. It does not certify a production database, a live domain, a public TLS certificate or compatibility with a specific node provider.
+
 ## Executed locally
 
 | Check | Result | Environment and scope |

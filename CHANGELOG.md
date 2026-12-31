@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 · 2026-12-30
+## [2.0.0](https://github.com/amirjrha/Kavian/releases/tag/v2.0.0) · 2026-12-31
 
 - Replaced the previous container base and dashboard integration with an independent Python application and locally served browser modules.
 - Introduced a separate SQLAlchemy schema for SQLite and PostgreSQL. Accounts, traffic events, roles, authentication secrets and service configurations use versioned native tables.

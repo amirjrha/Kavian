@@ -25,6 +25,18 @@ backups/
 cache/
 .coverage
 secret
+# Local deployment and private migration inputs
 links.txt
+profiles.json
+roles.json
+host.json
+panel.env
+pgpass
+.pgpass
+*.p12
+*.pfx
+*.kdbx
+*.sql.gz
+*.sql.xz
 .*_cache/
 .DS_Store

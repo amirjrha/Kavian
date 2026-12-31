@@ -1,71 +1,100 @@
-<h1 align="center"><img src="docs/kavian.svg" alt="Kavian Panel • AmirJRH" width="100%"></h1>
+<p align="center"><img src="docs/kavian.svg" alt="Kavian Panel · AmirJRH" width="100%"></p>
 
-<p align="center"><strong>English</strong> · <a href="README.fa.md">فارسی</a></p>
-<p align="center"><b>Independent user, access and network administration for a self-hosted Linux server.</b></p>
-<p align="center"><a href="#install-on-a-new-server">Install</a> · <a href="docs/upgrade.md">Upgrade</a> · <a href="docs/migration.md">Import</a> · <a href="docs/api.md">API</a> · <a href="VERIFICATION.md">Test evidence</a> · <a href="SECURITY.md">Security</a></p>
+<p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="README.fa.md">فارسی</a> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a></p>
+<p align="center"><strong>Manage accounts, subscriptions, nodes and traffic on your own server.</strong></p>
+<p align="center">
+  <a href="https://github.com/amirjrha/Kavian/releases/download/v2.0.0/Kavian-Panel-2.0.0.zip"><strong>Download v2.0.0 ZIP</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/amirjrha/Kavian/releases/tag/v2.0.0">Release notes</a> &nbsp; · &nbsp;
+  <a href="VERIFICATION.md">Test results</a> &nbsp; · &nbsp;
+  <a href="LICENSE">AGPL-3.0</a>
+</p>
+<p align="center"><a href="https://github.com/amirjrha/Kavian/actions/workflows/release.yml"><img alt="Kavian CI · main" src="https://github.com/amirjrha/Kavian/actions/workflows/release.yml/badge.svg?branch=main"></a></p>
 
-[![Traffic, capacity and account status in Kavian](docs/overview.png)](docs/overview.png)
+| Start here | First step |
+| :--- | :--- |
+| **New Ubuntu 24.04 server** | [Download and verify the release](#download-and-verify) before [creating the first owner](#new-installation). |
+| **Kavian 1.2.1 on this server** | [Stage the upgrade](docs/upgrade.md) on a separate port. Keep the existing owner, domain and TLS endpoint. |
+| **Move an existing database** | [Preview an offline import](docs/migration.md) and review all exclusions before moving traffic. |
 
-**2.0.0** · Python / FastAPI · SQLite or PostgreSQL · English, فارسی and Русский · AGPL-3.0-only
+[![Kavian in dark mode with traffic history, account status and server resources](docs/overview.png)](docs/overview.png)
 
-Kavian runs its own dashboard, API, database and authentication service. The application starts with an empty database. The screenshots show an isolated installation populated by the browser test. The marks and typefaces ship locally.
+Kavian runs its own FastAPI service, dashboard and authentication system. Choose SQLite or PostgreSQL. The interface starts in English with a dark theme. Persian includes a right-to-left layout. Both themes and all three languages are available on mobile and desktop. The screenshots use generated accounts from a browser test.
+
+## What you can manage
+
+| Area | Operations |
+| --- | --- |
+| Accounts | Search, filter and edit users, apply templates, assign groups, set quotas and expiry dates, rotate links and run bulk actions. |
+| Infrastructure | Manage hosts, inbound tags, core settings and enrolled nodes. Review traffic history and recent activity. |
+| Access | Assign roles, restrict API keys, enroll in two-factor authentication, revoke sessions and review the audit log. |
+| Operations | Create an encrypted snapshot, restore data, preview an import and manage releases from the server. |
+
+| [User directory](docs/accounts.png) | [Host inventory](docs/hosts.png) |
+| :---: | :---: |
+| [![User status, quotas and expiry dates](docs/accounts.png)](docs/accounts.png) | [![Host names, addresses and service state](docs/hosts.png)](docs/hosts.png) |
+
+[Persian dashboard](docs/persian.png)  ·  [Russian mobile view](docs/mobile.png)  ·  [Architecture](docs/architecture.md)  ·  [API and node integration](docs/api.md)  ·  [OpenAPI](docs/openapi.json)
 
 > [!IMPORTANT]
-> Rehearse on an isolated host before replacing an active panel. Read the [compatibility limits](docs/migration.md) and [verification report](VERIFICATION.md). Version 2 uses a different node protocol. Keeping the same domain alone cannot preserve subscriptions.
+> Serving traffic requires a compatible service on each node. The [included agent](ops/node.py) stores the plan and reports usage. Your service must apply that plan. To deliver a subscription, configure an enabled host template or explicit service links for the user.
 
-## Features
+## Download and verify
 
-| Area | Available operations |
-| --- | --- |
-| Accounts | Server-side pagination, search, quotas, expiry, status, ownership, bulk actions, account templates, subscription rotation |
-| Network | Manage groups, inbound tags, host link templates and core JSON. Register a reporting agent and inspect resource readings and per-user usage. |
-| Reports | Time series over 24 hours, 7, 30 or 90 days. The recent activity metric counts accounts with traffic reports in the last two minutes. |
-| Access | Owner, operator and custom role permissions, TOTP, API keys with scopes, active sessions, revocation and an audit log |
-| Operations | Encrypted snapshots, asynchronous backup and restore, quota notifications, release lookup, command-line updates and rollback |
-| Transfer | Read-only data export, selective preview, explicit exclusions, automatic pre-import backup, transactional import |
-
-Generating a link does not deploy a proxy service. Connect a compatible data plane using the [agent contract](docs/api.md). Generated links require an enabled host template or explicit service links on a user. Update and migration commands run on the host. The web service has no Docker administration socket.
-
-| User administration | Host inventory |
-| --- | --- |
-| [![User list](docs/accounts.png)](docs/accounts.png) | [![Hosts](docs/hosts.png)](docs/hosts.png) |
-
-[Persian dashboard](docs/persian.png) · [Russian phone layout](docs/mobile.png)
-
-## Install on a new server
-
-Use a dedicated Ubuntu 24.04 host. Start in the extracted `Kavian` directory containing `release.json`. Inspect the sources first. Set the DNS A record and any AAAA record to the host before enabling public HTTPS. Allow TCP 80/443 to the reverse proxy. Keep PostgreSQL and the application loopback ports private. Replace the example hostname.
+Use a fresh directory on Ubuntu 24.04 with `curl`, `unzip` and Python 3 installed. The commands below download the [published release](https://github.com/amirjrha/Kavian/releases/tag/v2.0.0) and check its SHA-256 digest before extraction.
 
 ```sh
-sudo python3 ops/host.py install --postgres --domain panel.example.com
-sudo kavian admin create YOUR_USERNAME
+mkdir -m 700 "$HOME/kavian-2.0.0" &&
+cd "$HOME/kavian-2.0.0" &&
+base=https://github.com/amirjrha/Kavian/releases/download/v2.0.0 &&
+curl -fsSL "$base/Kavian-Panel-2.0.0.zip" -o Kavian-Panel-2.0.0.zip &&
+curl -fsSL "$base/SHA256SUMS" -o SHA256SUMS &&
+sha256sum --check SHA256SUMS &&
+unzip -q Kavian-Panel-2.0.0.zip &&
+cd Kavian
+```
+
+Continue only after `Kavian-Panel-2.0.0.zip: OK` and a successful extraction. Inspect the sources in `$HOME/kavian-2.0.0/Kavian`. If a step fails, stop and [check the installation notes](SUPPORT.md).
+
+## New installation
+
+For a fresh deployment with PostgreSQL and automatic HTTPS, point your hostname at the server, check both A and AAAA records and make TCP ports 80 and 443 available. Replace `panel.example.com` and `YOUR_USERNAME` below. Run the commands from the extracted directory.
+
+```sh
+sudo python3 ops/host.py install --postgres --domain panel.example.com &&
+sudo kavian admin create YOUR_USERNAME &&
 sudo kavian doctor
 ```
 
-Open `https://panel.example.com/dashboard/`. Choose a unique password in the terminal, then enable two-factor authentication in **My account**. Use **Ctrl+K** for search. The default language and theme are English and dark.
+Open `https://panel.example.com/dashboard/`, sign in with the password you just set and enable two-factor authentication in **My account**. Press **Ctrl+K** to search. Omit `--postgres` for SQLite. See [installation and recovery](docs/install.md) for private testing and existing reverse proxies.
 
-For a new SQLite installation omit `--postgres`. For private testing without DNS, omit `--domain` and use an SSH local forward to `127.0.0.1:8292`. Existing installations must use the [upgrade procedure](docs/upgrade.md). Do not initialize a new owner on a destination intended to preserve an existing owner.
+## Upgrading from 1.2.1
 
-The installer checks Docker Engine, the local context and Compose, builds a non-root Python image, verifies its readiness in an isolated container and creates the `kavian` command. It can install Ubuntu's Docker packages on a clean server. Existing installations of Docker need the Compose v2 plugin and Buildx.
+First test a separate backup of your old database, deployment files and certificates. Check the [supported installation layout](docs/upgrade.md) and use a compatible `pg_dump` for a local PostgreSQL source. Keep the current service running. Use the extracted directory above and **skip new owner creation**.
 
-## Administration
+```sh
+sudo python3 ops/host.py install --alongside --postgres &&
+sudo kavian prepare-v1
+```
+
+This stages v2 and prepares a private preview. Review the [role, subscription and profile mappings](docs/migration.md) on a separate copy. Nodes and cores are excluded by default. Imported hosts start disabled. Check previous links in a real client and verify the node service before the [switch and rollback procedure](docs/upgrade.md).
+
+## Daily operations
 
 | Command | Purpose |
 | --- | --- |
-| `sudo kavian status` | List the deployment containers |
-| `sudo kavian start`, `stop`, `restart` | Control the application and its managed proxy |
-| `sudo kavian logs` | Inspect recent service logs privately |
-| `sudo kavian doctor` | Verify the dashboard, application, database and owner state |
-| `sudo kavian admin list` | Inspect local administrators |
-| `sudo kavian admin password NAME` | Set a password and invalidate sessions and keys |
-| `sudo kavian backup` | Create a private encrypted snapshot |
-| `sudo kavian restore FILE.kvb --confirm` | Replace the app data using a snapshot already inside the backup directory |
-| `sudo kavian migrate /state/source.kvx` | Preview an offline import |
-| `sudo kavian update` | Check the official public release tag and update if newer |
-| `sudo kavian rollback --confirm` | Restore the previous application and its pre-update database snapshot |
+| `sudo kavian status` · `sudo kavian doctor` | Check containers, readiness, the database and owner state. |
+| `sudo kavian start` · `sudo kavian stop` · `sudo kavian restart` | Control the deployment. |
+| `sudo kavian logs` | Inspect recent service logs privately. |
+| `sudo kavian admin list` | Review local administrators. |
+| `sudo kavian admin password NAME` | Change a password and invalidate sessions and keys. |
+| `sudo kavian backup` | Make an encrypted snapshot. Protect the master key separately. |
+| `sudo kavian migrate /state/source.kvx` | Preview an offline import. |
+| `sudo kavian update` | Check the official release and install a newer version when available. |
 
-Review the [installation notes](docs/install.md), [architecture](docs/architecture.md), [release changes](CHANGELOG.md), [security guidance](SECURITY.md) and [test instructions](CONTRIBUTING.md). Use the [API guide](docs/api.md) or inspect the [OpenAPI document](docs/openapi.json).
+For changes that replace data, read the [restore procedure](docs/install.md) or [rollback procedure](docs/upgrade.md) first.
 
-## License
+## Project
 
-Kavian Panel by **AmirJRH** is distributed under [GNU AGPL version 3 only](LICENSE). See [third-party notices](NOTICE.md). Preserve source availability when you deploy a modified version.
+[Support](SUPPORT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Ubuntu release checks](https://github.com/amirjrha/Kavian/actions/runs/52925307062)
+
+Kavian Panel by **[AmirJRH](https://github.com/amirjrha)** is licensed under [GNU AGPL v3 only](LICENSE). See [third-party notices](NOTICE.md).
